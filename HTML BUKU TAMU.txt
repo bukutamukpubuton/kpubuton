@@ -1,0 +1,2053 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buku Tamu Digital - KPU Kabupaten Buton</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        kpu: {
+                            maroon: '#7A0C14',
+                            dark: '#54060C',
+                            light: '#9E141E',
+                            accent: '#D97706',
+                            soft: '#FDF2F2'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #7A0C14; }
+        @media print {
+            body * { visibility: hidden; }
+            #printable-report, #printable-report * { visibility: visible; }
+            #printable-report {
+                position: absolute; left: 0; top: 0; width: 100%;
+                background: white !important; padding: 20px !important; box-shadow: none !important;
+            }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-kpu-maroon selection:text-white">
+
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 pointer-events-none"></div>
+
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 transform transition-all">
+            <div class="flex items-center gap-3 text-red-600 mb-3">
+                <div class="p-2.5 bg-red-50 rounded-xl"><i data-lucide="alert-triangle" class="w-6 h-6"></i></div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Konfirmasi Tindakan</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-6 leading-relaxed">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                <button id="confirm-ok-btn" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-red-600 text-white hover:bg-red-700 shadow-sm transition">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== VIEW 1: HALAMAN PUBLIK / PENGUNJUNG ==================== -->
+    <div id="public-view" class="min-h-screen flex flex-col justify-between bg-gradient-to-br from-slate-50 via-white to-red-50/40">
+        <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+                <div class="flex items-center gap-3.5 cursor-pointer" onclick="resetPublicToLanding()">
+                    <div id="header-logo-container" class="w-11 h-12 flex-shrink-0"></div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-kpu-maroon leading-tight">KOMISI PEMILIHAN UMUM</h1>
+                        <p id="header-instansi-sub" class="text-xs sm:text-sm font-semibold text-slate-600 tracking-wide">KABUPATEN BUTON</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="hidden md:flex flex-col items-end mr-2">
+                        <span id="live-clock-date" class="text-xs font-medium text-slate-500">Memuat tanggal...</span>
+                        <span id="live-clock-time" class="text-sm font-bold text-kpu-maroon tabular-nums">--:--:-- WITA</span>
+                    </div>
+                    <button onclick="switchView('login')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-kpu-maroon hover:text-white transition-all duration-200 border border-slate-200/80 shadow-sm">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        <span>Admin Login</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-grow flex items-center justify-center py-8 px-4 sm:px-6 lg:px-8">
+            <div id="public-landing" class="max-w-4xl w-full text-center py-8 sm:py-12">
+                <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-slate-100 p-8 sm:p-12 relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-kpu-dark via-kpu-maroon to-amber-500"></div>
+                    <div class="w-24 h-28 mx-auto mb-6 drop-shadow-md" id="hero-logo-container"></div>
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-kpu-soft text-kpu-maroon border border-red-200/60 mb-4">
+                        <i data-lucide="building-2" class="w-3.5 h-3.5"></i> Sistem Pelayanan Terpadu
+                    </span>
+                    <h2 class="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight mb-2">BUKU TAMU DIGITAL</h2>
+                    <h3 id="hero-instansi-title" class="text-xl sm:text-2xl font-bold text-kpu-maroon mb-6">KPU KABUPATEN BUTON</h3>
+                    <p id="hero-welcome-msg" class="text-slate-600 text-base sm:text-lg max-w-2xl mx-auto mb-8 leading-relaxed">
+                        Selamat datang di Kantor Komisi Pemilihan Umum Kabupaten Buton. Demi tertib administrasi dan peningkatan mutu pelayanan publik, setiap tamu dimohon untuk mengisi buku tamu digital sebelum menemui pejabat atau staf terkait.
+                    </p>
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                        <button onclick="showGuestForm()" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl text-base font-bold text-white bg-kpu-maroon hover:bg-kpu-dark shadow-lg shadow-red-900/25 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200">
+                            <i data-lucide="pen-square" class="w-5 h-5"></i>
+                            <span>MULAI ISI BUKU TAMU</span>
+                        </button>
+                    </div>
+                    <div class="mt-10 pt-6 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-slate-500">
+                        <div class="flex items-center justify-center gap-2"><i data-lucide="clock" class="w-4 h-4 text-kpu-maroon"></i><span>Pencatatan Waktu Otomatis (WITA)</span></div>
+                        <div class="flex items-center justify-center gap-2"><i data-lucide="lock" class="w-4 h-4 text-kpu-maroon"></i><span>Kerahasiaan Data Terjamin</span></div>
+                        <div class="flex items-center justify-center gap-2"><i data-lucide="check-circle" class="w-4 h-4 text-kpu-maroon"></i><span>Pelayanan Cepat & Tertib</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="public-form-section" class="max-w-3xl w-full hidden">
+                <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-slate-100 overflow-hidden">
+                    <div class="bg-kpu-maroon px-6 sm:px-8 py-6 text-white flex items-center justify-between">
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-bold">Formulir Kunjungan Tamu</h2>
+                            <p class="text-red-100 text-xs sm:text-sm mt-1">Silakan lengkapi data diri dan keperluan kunjungan Anda dengan benar.</p>
+                        </div>
+                        <button onclick="resetPublicToLanding()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition" title="Kembali"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    </div>
+
+                    <form id="guest-form" onsubmit="handleGuestSubmit(event)" class="p-6 sm:p-8 space-y-5">
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-2.5 text-slate-700">
+                                <div class="p-2 bg-kpu-soft text-kpu-maroon rounded-lg"><i data-lucide="calendar-clock" class="w-5 h-5"></i></div>
+                                <div>
+                                    <p class="text-xs font-medium text-slate-500">Waktu Kunjungan Otomatis (WITA)</p>
+                                    <p id="form-live-timestamp" class="text-sm font-bold text-slate-900">Memuat waktu...</p>
+                                </div>
+                            </div>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">Tercatat Sistem</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1.5">Nama Lengkap <span class="text-red-600">*</span></label>
+                                <div class="relative">
+                                    <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                                    <input type="text" id="g-nama" required placeholder="Contoh: Drs. Ahmad Fauzi" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-kpu-maroon focus:border-kpu-maroon text-sm transition">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1.5">Nomor HP / WhatsApp <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                                <div class="relative">
+                                    <i data-lucide="phone" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                                    <input type="tel" id="g-hp" placeholder="Contoh: 081234567890" pattern="[0-9+\-\s]{8,16}" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-kpu-maroon focus:border-kpu-maroon text-sm transition">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1.5">Asal Instansi / Organisasi <span class="text-red-600">*</span></label>
+                                <div class="relative">
+                                    <i data-lucide="building" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                                    <input type="text" id="g-instansi" required placeholder="Contoh: Bawaslu Kab. Buton / Masyarakat" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-kpu-maroon focus:border-kpu-maroon text-sm transition">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1.5">Jabatan <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                                <div class="relative">
+                                    <i data-lucide="briefcase" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                                    <input type="text" id="g-jabatan" placeholder="Contoh: Ketua / Staf / Mahasiswa" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-kpu-maroon focus:border-kpu-maroon text-sm transition">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Alamat <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                            <div class="relative">
+                                <i data-lucide="map-pin" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                                <input type="text" id="g-alamat" placeholder="Contoh: Jl. Protokol Pasarwajo, Kab. Buton" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-kpu-maroon focus:border-kpu-maroon text-sm transition">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1.5">Keperluan Kunjungan <span class="text-red-600">*</span></label>
+                                <select id="g-keperluan" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-kpu-maroon focus:border-kpu-maroon text-sm bg-white transition">
+                                    <option value="">-- Pilih Keperluan Kunjungan --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1.5">Bertemu Dengan <span class="text-red-600">*</span></label>
+                                <select id="g-bertemu" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-kpu-maroon focus:border-kpu-maroon text-sm bg-white transition">
+                                    <option value="">-- Pilih Pejabat / Bagian Tujuan --</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Keterangan Tambahan <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                            <textarea id="g-keterangan" rows="3" placeholder="Tuliskan detail singkat keperluan atau perihal surat jika ada..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-kpu-maroon focus:border-kpu-maroon text-sm transition"></textarea>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="block text-sm font-semibold text-slate-700">Tanda Tangan / Paraf Tamu <span class="text-red-600">*</span></label>
+                                <button type="button" onclick="clearSignaturePad()" class="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 bg-red-50 px-2.5 py-1 rounded-lg transition">
+                                    <i data-lucide="eraser" class="w-3.5 h-3.5"></i> Hapus Tanda Tangan
+                                </button>
+                            </div>
+                            <div class="border-2 border-dashed border-slate-300 rounded-2xl bg-slate-50/70 overflow-hidden relative">
+                                <canvas id="signature-canvas" class="w-full h-40 touch-none cursor-crosshair block"></canvas>
+                                <div id="signature-placeholder" class="absolute inset-0 flex items-center justify-center pointer-events-none text-xs text-slate-400">
+                                    Silakan tanda tangan atau paraf pada kotak ini
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 flex flex-col-reverse sm:flex-row items-center justify-end gap-3 border-t border-slate-100">
+                            <button type="button" onclick="resetPublicToLanding()" class="w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+                            <button type="submit" id="btn-submit-guest" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-xl text-sm font-bold text-white bg-kpu-maroon hover:bg-kpu-dark shadow-md transition">
+                                <i data-lucide="send" class="w-4 h-4"></i>
+                                <span>Kirim & Catat Kunjungan</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div id="public-success-section" class="max-w-xl w-full hidden">
+                <div class="bg-white rounded-3xl shadow-xl border border-slate-100 p-8 sm:p-10 text-center">
+                    <div class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-5"><i data-lucide="check-circle-2" class="w-11 h-11"></i></div>
+                    <h2 class="text-2xl font-extrabold text-slate-900 mb-2">Kunjungan Berhasil Dicatat!</h2>
+                    <p class="text-slate-600 text-sm mb-6 leading-relaxed">
+                        Terima kasih telah berkunjung ke <strong class="text-slate-800">KPU Kabupaten Buton</strong>. Data kunjungan Anda telah tersimpan secara aman dalam sistem kami. Silakan langsung menuju ruang pelayanan atau bagian yang dituju.
+                    </p>
+                    <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 mb-6">
+                        <div class="text-xs text-slate-600 space-y-1.5">
+                            <p>Nomor Registrasi: <span id="success-guest-reg" class="font-mono font-bold text-kpu-maroon">-</span></p>
+                            <p>Nama Pengunjung: <span id="success-guest-name" class="font-bold text-slate-800">-</span></p>
+                            <p>Tujuan Kunjungan: <span id="success-guest-target" class="font-bold text-slate-800">-</span></p>
+                            <p>Waktu Tercatat: <span id="success-guest-time" class="font-semibold text-slate-700">-</span></p>
+                        </div>
+                    </div>
+                    <button onclick="resetPublicToLanding()" class="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-bold text-white bg-kpu-maroon hover:bg-kpu-dark shadow-md transition">
+                        <i data-lucide="home" class="w-4 h-4"></i>
+                        <span>Kembali ke Halaman Utama</span>
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <footer class="bg-white border-t border-slate-200/80 py-5 px-4 text-center text-xs text-slate-500">
+            <p class="font-semibold text-slate-700" id="footer-instansi-name">Komisi Pemilihan Umum Kabupaten Buton</p>
+            <p id="footer-instansi-address" class="mt-0.5">Jl. Balai Kota, Kel. Kambula-Bulana, Pasarwajo</p>
+            <p class="mt-1 text-slate-400">&copy; 2026 Buku Tamu Digital KPU Kabupaten Buton. Seluruh Hak Cipta Dilindungi.</p>
+        </footer>
+    </div>
+
+    <!-- ==================== VIEW 2: HALAMAN LOGIN ADMINISTRATOR ==================== -->
+    <div id="login-view" class="min-h-screen hidden items-center justify-center bg-gradient-to-br from-slate-900 via-kpu-dark to-slate-900 p-4">
+        <div class="max-w-md w-full bg-white rounded-3xl shadow-2xl overflow-hidden">
+            <div class="p-8 sm:p-10">
+                <div class="flex justify-between items-start mb-6">
+                    <div class="w-14 h-16" id="login-logo-container"></div>
+                    <button onclick="switchView('public')" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-kpu-maroon bg-slate-100 px-3 py-1.5 rounded-lg transition">
+                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Halaman Tamu
+                    </button>
+                </div>
+                <h2 class="text-2xl font-extrabold text-slate-900">Login Administrator</h2>
+                <p class="text-sm text-slate-500 mt-1 mb-6">Masuk ke Panel Pengelolaan Buku Tamu Digital KPU Kabupaten Buton.</p>
+
+                <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Username</label>
+                        <div class="relative">
+                            <i data-lucide="user-check" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                            <input type="text" id="login-username" required autocomplete="username" placeholder="Masukkan username admin" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-kpu-maroon focus:border-kpu-maroon text-sm">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Password</label>
+                        <div class="relative">
+                            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                            <input type="password" id="login-password" required autocomplete="current-password" placeholder="Masukkan password" class="w-full pl-10 pr-11 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-kpu-maroon focus:border-kpu-maroon text-sm">
+                            <button type="button" onclick="togglePasswordVisibility('login-password', 'eye-icon-login')" class="absolute right-3 top-2.5 p-1 text-slate-400 hover:text-slate-600">
+                                <i id="eye-icon-login" data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="login-error-box" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium"></div>
+                    <button type="submit" class="w-full py-3 rounded-xl text-sm font-bold text-white bg-kpu-maroon hover:bg-kpu-dark shadow-lg shadow-red-900/20 transition flex items-center justify-center gap-2 mt-2">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        <span>Masuk ke Dashboard</span>
+                    </button>
+                </form>
+            </div>
+            <div class="bg-slate-50 px-8 py-4 border-t border-slate-100 text-center">
+                <p class="text-xs text-slate-500">Akses terbatas khusus petugas & administrator resmi KPU Kabupaten Buton.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== VIEW 3: DASHBOARD ADMINISTRATOR ==================== -->
+    <div id="admin-view" class="min-h-screen hidden flex-col lg:flex-row bg-slate-100">
+        <div class="lg:hidden bg-kpu-maroon text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-30 shadow-md">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-9 bg-white rounded-lg p-1" id="mobile-admin-logo"></div>
+                <div>
+                    <h1 class="text-sm font-extrabold leading-tight">ADMIN BUKU TAMU</h1>
+                    <p class="text-[11px] text-red-200">KPU Kabupaten Buton</p>
+                </div>
+            </div>
+            <button onclick="toggleMobileSidebar()" class="p-2 rounded-lg bg-white/10 hover:bg-white/20"><i data-lucide="menu" class="w-5 h-5"></i></button>
+        </div>
+
+        <aside id="admin-sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-300 transform -translate-x-full lg:translate-x-0 lg:static lg:inset-0 transition-transform duration-200 ease-in-out flex flex-col justify-between flex-shrink-0">
+            <div>
+                <div class="p-6 border-b border-slate-800 flex items-center gap-3">
+                    <div class="w-10 h-11 bg-white rounded-xl p-1 flex-shrink-0" id="sidebar-logo-container"></div>
+                    <div>
+                        <h2 class="text-sm font-extrabold text-white tracking-wide">BUKU TAMU DIGITAL</h2>
+                        <p class="text-xs text-amber-400 font-semibold">KPU KAB. BUTON</p>
+                    </div>
+                </div>
+                <nav class="p-4 space-y-1.5">
+                    <button onclick="switchAdminTab('dashboard')" id="nav-dashboard" class="admin-nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold bg-kpu-maroon text-white shadow-sm transition"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Dashboard Utama</span></button>
+                    <button onclick="switchAdminTab('guests')" id="nav-guests" class="admin-nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition"><i data-lucide="users" class="w-4 h-4"></i><span>Data Buku Tamu</span></button>
+                    <button onclick="switchAdminTab('reports')" id="nav-reports" class="admin-nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i><span>Rekap & Laporan</span></button>
+                    <button onclick="switchAdminTab('settings')" id="nav-settings" class="admin-nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition"><i data-lucide="settings" class="w-4 h-4"></i><span>Manajemen Data</span></button>
+                </nav>
+            </div>
+            <div class="p-4 border-t border-slate-800 space-y-2">
+                <button onclick="switchView('public')" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-300 bg-slate-800/80 hover:bg-slate-800 hover:text-white transition"><i data-lucide="external-link" class="w-4 h-4 text-amber-400"></i><span>Buka Halaman Tamu</span></button>
+                <button onclick="handleAdminLogout()" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-950/60 hover:text-red-300 transition"><i data-lucide="log-out" class="w-4 h-4"></i><span>Keluar (Logout)</span></button>
+            </div>
+        </aside>
+
+        <div id="sidebar-overlay" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/60 z-30 hidden lg:hidden"></div>
+
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-200">
+                <div>
+                    <h1 id="admin-page-title" class="text-2xl font-extrabold text-slate-900">Dashboard Statistik Kunjungan</h1>
+                    <p id="admin-page-subtitle" class="text-sm text-slate-500">Ringkasan aktivitas tamu di Kantor KPU Kabupaten Buton</p>
+                </div>
+                <div class="flex items-center gap-3 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                    <div class="text-xs">
+                        <p class="font-bold text-slate-800">Administrator Aktif</p>
+                        <p id="admin-live-clock" class="text-slate-500 tabular-nums">Memuat WITA...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 1: DASHBOARD -->
+            <section id="tab-dashboard" class="space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Kunjungan Hari Ini</p>
+                            <h3 id="stat-today" class="text-3xl font-extrabold text-slate-900 mt-1">0</h3>
+                            <p class="text-xs text-emerald-600 font-medium mt-1">Zona Waktu WITA</p>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-red-50 text-kpu-maroon flex items-center justify-center"><i data-lucide="calendar-check" class="w-6 h-6"></i></div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Kunjungan Bulan Ini</p>
+                            <h3 id="stat-month" class="text-3xl font-extrabold text-slate-900 mt-1">0</h3>
+                            <p id="stat-month-label" class="text-xs text-slate-500 mt-1">Bulan Berjalan</p>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="calendar-days" class="w-6 h-6"></i></div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Kunjungan Tahun Ini</p>
+                            <h3 id="stat-year" class="text-3xl font-extrabold text-slate-900 mt-1">0</h3>
+                            <p id="stat-year-label" class="text-xs text-slate-500 mt-1">Tahun Berjalan</p>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center"><i data-lucide="bar-chart-3" class="w-6 h-6"></i></div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Seluruh Kunjungan</p>
+                            <h3 id="stat-total" class="text-3xl font-extrabold text-kpu-maroon mt-1">0</h3>
+                            <p class="text-xs text-slate-500 mt-1">Tersimpan Permanen</p>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center"><i data-lucide="database" class="w-6 h-6"></i></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-bold text-slate-800">Grafik Kunjungan Harian (7 Hari)</h3>
+                            <span class="text-xs px-2 py-0.5 rounded bg-red-50 text-kpu-maroon font-semibold">Harian</span>
+                        </div>
+                        <div class="h-56"><canvas id="chart-daily"></canvas></div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-bold text-slate-800">Grafik Kunjungan Bulanan</h3>
+                            <span class="text-xs px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">Bulanan</span>
+                        </div>
+                        <div class="h-56"><canvas id="chart-monthly"></canvas></div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-bold text-slate-800">Grafik Kunjungan Tahunan</h3>
+                            <span class="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">Tahunan</span>
+                        </div>
+                        <div class="h-56"><canvas id="chart-yearly"></canvas></div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">10 Kunjungan Terbaru</h3>
+                            <p class="text-xs text-slate-500">Data otomatis diperbarui secara real-time saat tamu mengisi formulir.</p>
+                        </div>
+                        <button onclick="switchAdminTab('guests')" class="inline-flex items-center gap-1.5 text-xs font-bold text-kpu-maroon hover:underline">
+                            <span>Lihat Semua Data</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3.5 px-4">No</th>
+                                    <th class="py-3.5 px-4">Tanggal & Jam (WITA)</th>
+                                    <th class="py-3.5 px-4">Nama Pengunjung</th>
+                                    <th class="py-3.5 px-4">Asal Instansi</th>
+                                    <th class="py-3.5 px-4">Nomor HP</th>
+                                    <th class="py-3.5 px-4">Keperluan</th>
+                                    <th class="py-3.5 px-4">Bertemu Dengan</th>
+                                    <th class="py-3.5 px-4 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recent-guests-tbody" class="divide-y divide-slate-100 text-sm">
+                                <tr><td colspan="8" class="py-8 text-center text-slate-400">Memuat data kunjungan...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: DATA BUKU TAMU -->
+            <section id="tab-guests" class="hidden space-y-5">
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                        <div class="lg:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Cari Nama Pengunjung atau Instansi</label>
+                            <div class="relative">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                                <input type="text" id="filter-search" oninput="renderGuestsTable()" placeholder="Ketik nama tamu atau instansi..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-kpu-maroon">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter Keperluan</label>
+                            <select id="filter-keperluan" onchange="renderGuestsTable()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-kpu-maroon">
+                                <option value="">Semua Keperluan</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Urutkan Tanggal</label>
+                            <select id="filter-sort" onchange="renderGuestsTable()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-kpu-maroon">
+                                <option value="newest">Terbaru ke Terlama</option>
+                                <option value="oldest">Terlama ke Terbaru</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3.5 pt-2 border-t border-slate-100 items-end">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Tanggal Spesifik</label>
+                            <input type="date" id="filter-date" onchange="renderGuestsTable()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-kpu-maroon">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter Bulan</label>
+                            <select id="filter-month" onchange="renderGuestsTable()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-kpu-maroon">
+                                <option value="">Semua Bulan</option>
+                                <option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option>
+                                <option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option>
+                                <option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option>
+                                <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter Tahun</label>
+                            <select id="filter-year" onchange="renderGuestsTable()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-kpu-maroon">
+                                <option value="">Semua Tahun</option>
+                            </select>
+                        </div>
+                        <div>
+                            <button onclick="resetGuestFilters()" class="w-full py-2 px-4 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center justify-center gap-1.5">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Filter
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                        <p class="text-sm font-bold text-slate-800">Menampilkan <span id="filtered-count" class="text-kpu-maroon">0</span> Data Kunjungan</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3.5 px-4">No</th>
+                                    <th class="py-3.5 px-4">No. Reg & Waktu</th>
+                                    <th class="py-3.5 px-4">Nama Pengunjung</th>
+                                    <th class="py-3.5 px-4">Instansi & Jabatan</th>
+                                    <th class="py-3.5 px-4">Alamat</th>
+                                    <th class="py-3.5 px-4">No. HP</th>
+                                    <th class="py-3.5 px-4">Keperluan</th>
+                                    <th class="py-3.5 px-4">Bertemu Dengan</th>
+                                    <th class="py-3.5 px-4">Keterangan</th>
+                                    <th class="py-3.5 px-4 text-center">Paraf</th>
+                                    <th class="py-3.5 px-4 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="all-guests-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: REKAP & LAPORAN -->
+            <section id="tab-reports" class="hidden space-y-6">
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4 no-print">
+                    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 flex-1">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Jenis Periode Laporan</label>
+                                <select id="report-period-type" onchange="handleReportPeriodChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-kpu-maroon">
+                                    <option value="daily">Laporan Harian (Hari Ini)</option>
+                                    <option value="weekly">Laporan Mingguan (7 Hari Terakhir)</option>
+                                    <option value="monthly" selected>Laporan Bulanan (Bulan Ini)</option>
+                                    <option value="yearly">Laporan Tahunan (Tahun Ini)</option>
+                                    <option value="custom">Rentang Tanggal Tertentu</option>
+                                    <option value="all">Semua Periode</option>
+                                </select>
+                            </div>
+                            <div id="custom-date-start-box" class="hidden">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Dari Tanggal</label>
+                                <input type="date" id="report-start-date" onchange="generateReportData()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+                            </div>
+                            <div id="custom-date-end-box" class="hidden">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Sampai Tanggal</label>
+                                <input type="date" id="report-end-date" onchange="generateReportData()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition"><i data-lucide="printer" class="w-4 h-4"></i> Cetak Printer</button>
+                            <button onclick="exportReportPDF()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-kpu-maroon hover:bg-kpu-dark shadow-sm transition"><i data-lucide="file-text" class="w-4 h-4"></i> Unduh PDF Resmi</button>
+                            <button onclick="exportReportExcel()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition"><i data-lucide="sheet" class="w-4 h-4"></i> Unduh Excel (.xlsx)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5 no-print">
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2"><i data-lucide="building-2" class="w-4 h-4 text-kpu-maroon"></i> Rekap Berdasarkan Instansi</h4>
+                        <div id="rekap-instansi-list" class="space-y-2 max-h-48 overflow-y-auto text-xs"></div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2"><i data-lucide="clipboard-list" class="w-4 h-4 text-amber-600"></i> Rekap Berdasarkan Keperluan</h4>
+                        <div id="rekap-keperluan-list" class="space-y-2 max-h-48 overflow-y-auto text-xs"></div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2"><i data-lucide="user-check" class="w-4 h-4 text-blue-600"></i> Rekap Pejabat / Bagian Tujuan</h4>
+                        <div id="rekap-bertemu-list" class="space-y-2 max-h-48 overflow-y-auto text-xs"></div>
+                    </div>
+                </div>
+
+                <div id="printable-report" class="bg-white rounded-2xl p-6 sm:p-10 border border-slate-200 shadow-sm">
+                    <div class="pb-2 border-b-4 border-slate-900" style="font-family: Tahoma, sans-serif;">
+                        <div class="flex items-center pl-4 sm:pl-8">
+                            <div class="w-16 h-20 flex-shrink-0" id="report-logo-container"></div>
+                            <div class="flex-1 text-center pr-4 sm:pr-16">
+                                <h2 style="font-size: 17pt;" class="font-normal text-slate-900 tracking-wide uppercase leading-tight">KOMISI PEMILIHAN UMUM</h2>
+                                <h3 id="report-kop-instansi" style="font-size: 17pt;" class="font-normal text-slate-900 uppercase leading-tight">KABUPATEN BUTON</h3>
+                                <p id="report-kop-alamat" style="font-size: 14pt;" class="text-slate-900 mt-0.5 leading-snug">Alamat: Jl. Balai Kota No. ...., Pasarwajo</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between mt-1.5 text-slate-900" style="font-size: 11pt;">
+                            <span id="report-kop-telp">Telp. (0402) 2810430</span>
+                            <span id="report-kop-email">Email: kpu.buton@gmail.com</span>
+                        </div>
+                    </div>
+
+                    <div class="text-center my-6">
+                        <h4 class="text-base font-extrabold uppercase underline tracking-wide text-slate-900">LAPORAN REKAPITULASI KUNJUNGAN TAMU</h4>
+                        <p id="report-period-label" class="text-xs font-semibold text-slate-600 mt-1">Periode: Bulan Ini</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Total Kunjungan Tercatat: <strong id="report-total-badge" class="text-slate-900">0</strong> Tamu</p>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse border border-slate-400 text-xs">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-900 font-bold">
+                                    <th class="border border-slate-400 py-2 px-2 text-center w-8">No</th>
+                                    <th class="border border-slate-400 py-2 px-2 text-left">Tanggal & Jam</th>
+                                    <th class="border border-slate-400 py-2 px-2 text-left">Nama Pengunjung</th>
+                                    <th class="border border-slate-400 py-2 px-2 text-left">No. HP</th>
+                                    <th class="border border-slate-400 py-2 px-2 text-left">Instansi</th>
+                                    <th class="border border-slate-400 py-2 px-2 text-left">Jabatan</th>
+                                    <th class="border border-slate-400 py-2 px-2 text-left">Alamat</th>
+                                    <th class="border border-slate-400 py-2 px-2 text-left">Keperluan</th>
+                                    <th class="border border-slate-400 py-2 px-2 text-left">Bertemu Dengan</th>
+                                    <th class="border border-slate-400 py-2 px-2 text-left">Keterangan</th>
+                                    <th class="border border-slate-400 py-2 px-2 text-center w-20">Paraf</th>
+                                </tr>
+                            </thead>
+                            <tbody id="report-table-tbody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-10 flex justify-end">
+                        <div class="w-72 text-left text-xs text-slate-800">
+                            <p id="report-sign-date">Pasarwajo, 24 November 2026</p>
+                            <p class="font-bold mt-0.5">Mengetahui,</p>
+                            <p id="report-sign-title" class="font-bold">Kasubbag Keuangan, Umum, dan Logistik</p>
+                            <div class="h-20"></div>
+                            <p id="report-sign-name" class="font-bold underline">Ade Irwan Saleh, S.IP</p>
+                            <p id="report-sign-nip">NIP. 19750702 200902 1 004</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: MANAJEMEN DATA & PENGATURAN -->
+            <section id="tab-settings" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+                        <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+                            <div class="p-2 bg-red-50 text-kpu-maroon rounded-lg"><i data-lucide="users-round" class="w-5 h-5"></i></div>
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Pejabat / Bagian Tujuan</h3>
+                                <p class="text-xs text-slate-500">Pilihan pada kolom "Bertemu Dengan"</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="new-staff-input" placeholder="Tambah pejabat atau bagian baru..." class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+                            <button onclick="addMasterItem('staffList', 'new-staff-input')" class="px-4 py-2 rounded-xl text-xs font-bold bg-kpu-maroon text-white hover:bg-kpu-dark transition">Tambah</button>
+                        </div>
+                        <ul id="settings-staff-list" class="divide-y divide-slate-100 border border-slate-200 rounded-xl max-h-56 overflow-y-auto"></ul>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+                        <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+                            <div class="p-2 bg-amber-50 text-amber-600 rounded-lg"><i data-lucide="list-checks" class="w-5 h-5"></i></div>
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Pilihan Keperluan Kunjungan</h3>
+                                <p class="text-xs text-slate-500">Kategori tujuan kedatangan tamu</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="new-purpose-input" placeholder="Tambah kategori keperluan baru..." class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+                            <button onclick="addMasterItem('purposes', 'new-purpose-input')" class="px-4 py-2 rounded-xl text-xs font-bold bg-kpu-maroon text-white hover:bg-kpu-dark transition">Tambah</button>
+                        </div>
+                        <ul id="settings-purpose-list" class="divide-y divide-slate-100 border border-slate-200 rounded-xl max-h-56 overflow-y-auto"></ul>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+                        <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+                            <div class="p-2 bg-blue-50 text-blue-600 rounded-lg"><i data-lucide="building-2" class="w-5 h-5"></i></div>
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Identitas Instansi & Laporan</h3>
+                                <p class="text-xs text-slate-500">Informasi kop surat, ucapan selamat datang, & penandatangan</p>
+                            </div>
+                        </div>
+                        <form onsubmit="saveInstitutionSettings(event)" class="space-y-3.5 text-sm">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Nama Instansi</label>
+                                <input type="text" id="set-instansi-name" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Alamat Kantor</label>
+                                <input type="text" id="set-instansi-address" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Ucapan Selamat Datang</label>
+                                <textarea id="set-welcome-msg" rows="2" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300"></textarea>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Nama Pejabat Penandatangan</label>
+                                    <input type="text" id="set-sec-name" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">NIP Pejabat</label>
+                                    <input type="text" id="set-sec-nip" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition">Simpan Identitas Instansi</button>
+                        </form>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+                        <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+                            <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><i data-lucide="shield-alert" class="w-5 h-5"></i></div>
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Keamanan, Apps Script & Backup</h3>
+                                <p class="text-xs text-slate-500">Ubah kredensial login, URL Google Apps Script, & cadangkan data</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 pb-4 border-b border-slate-100">
+                            <label class="block text-xs font-bold text-slate-600">URL Web App Google Apps Script</label>
+                            <div class="flex gap-2">
+                                <input type="url" id="set-gas-url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono">
+                                <button type="button" onclick="saveGasUrlSetting()" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition">Hubungkan</button>
+                            </div>
+                            <p id="gas-status-badge" class="text-[11px] text-slate-500">Status: Mode Penyimpanan Lokal / Cloud</p>
+                        </div>
+
+                        <form onsubmit="saveAdminCredentials(event)" class="space-y-3 text-sm">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Username Administrator Baru</label>
+                                <input type="text" id="set-admin-user" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Password Administrator Baru</label>
+                                <div class="relative">
+                                    <input type="password" id="set-admin-pass" required minlength="6" placeholder="Minimal 6 karakter" class="w-full px-3.5 py-2 pr-10 rounded-xl border border-slate-300">
+                                    <button type="button" onclick="togglePasswordVisibility('set-admin-pass', 'eye-icon-set')" class="absolute right-3 top-2 text-slate-400"><i id="eye-icon-set" data-lucide="eye" class="w-4 h-4"></i></button>
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full py-2.5 rounded-xl text-xs font-bold bg-kpu-maroon text-white hover:bg-kpu-dark transition">Perbarui Akun Administrator</button>
+                        </form>
+
+                        <div class="pt-4 border-t border-slate-100">
+                            <p class="text-xs font-bold text-slate-700 mb-2">Pencadangan Database (Backup)</p>
+                            <button type="button" onclick="backupDatabaseJSON()" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition flex items-center justify-center gap-2">
+                                <i data-lucide="download-cloud" class="w-4 h-4 text-kpu-maroon"></i>
+                                <span>Unduh Cadangan Seluruh Data (.JSON)</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ==================== MODAL DETAIL & EDIT KUNJUNGAN ==================== -->
+    <div id="guest-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl border border-slate-100">
+            <div class="bg-kpu-maroon px-6 py-4 text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold">Detail & Edit Kunjungan Tamu</h3>
+                    <p id="modal-guest-reg" class="text-xs text-red-200 font-mono">-</p>
+                </div>
+                <button onclick="closeGuestModal()" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form id="edit-guest-form" onsubmit="handleUpdateGuest(event)" class="p-6 space-y-4 text-sm max-h-[80vh] overflow-y-auto">
+                <input type="hidden" id="edit-g-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Nama Lengkap</label>
+                        <input type="text" id="edit-g-nama" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Nomor HP / WA <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                        <input type="text" id="edit-g-hp" class="w-full px-3.5 py-2 rounded-xl border border-slate-300">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Asal Instansi</label>
+                        <input type="text" id="edit-g-instansi" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Jabatan</label>
+                        <input type="text" id="edit-g-jabatan" class="w-full px-3.5 py-2 rounded-xl border border-slate-300">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Alamat</label>
+                    <input type="text" id="edit-g-alamat" class="w-full px-3.5 py-2 rounded-xl border border-slate-300">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Keperluan Kunjungan</label>
+                        <select id="edit-g-keperluan" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Bertemu Dengan</label>
+                        <select id="edit-g-bertemu" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white"></select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Keterangan Tambahan</label>
+                    <textarea id="edit-g-keterangan" rows="2" class="w-full px-3.5 py-2 rounded-xl border border-slate-300"></textarea>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl text-xs text-slate-500 flex justify-between">
+                    <span>Waktu Kunjungan:</span>
+                    <strong id="edit-g-waktu" class="text-slate-800">-</strong>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2.5">
+                    <button type="button" onclick="closeGuestModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Tutup</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-kpu-maroon hover:bg-kpu-dark">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // -------------------- KONFIGURASI BACKEND (GAS NATIVE ATAU URL WEB APP) --------------------
+        const DEFAULT_GAS_WEB_APP_URL = "";
+        let GAS_WEB_APP_URL = localStorage.getItem('kpu_buton_gas_url') || DEFAULT_GAS_WEB_APP_URL;
+        const isHostedInGAS = (typeof google !== 'undefined' && google.script && google.script.run);
+
+        function callGasBackend(payload) {
+            return new Promise((resolve, reject) => {
+                if (isHostedInGAS) {
+                    google.script.run
+                        .withSuccessHandler(res => resolve(res))
+                        .withFailureHandler(err => reject(err))
+                        .processBackendAction(payload);
+                } else if (GAS_WEB_APP_URL) {
+                    if (payload.action === 'getAll') {
+                        fetch(`${GAS_WEB_APP_URL}?action=getAll`)
+                            .then(r => r.json())
+                            .then(resolve)
+                            .catch(reject);
+                    } else {
+                        fetch(GAS_WEB_APP_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify(payload)
+                        })
+                            .then(r => r.json())
+                            .then(resolve)
+                            .catch(reject);
+                    }
+                } else {
+                    resolve(null);
+                }
+            });
+        }
+
+        // -------------------- 1. LOGO RESMI KPU --------------------
+        const KPU_LOGO_URL = "https://www.kpu.go.id/images/1627539868logo-kpu.png";
+        const KPU_LOGO_FALLBACK_URL = "https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/KPU_Logo.svg/500px-KPU_Logo.svg.png";
+        const KPU_LOGO_FALLBACK_SVG = `<svg viewBox="0 0 200 225" class="w-full h-full" xmlns="http://www.w3.org/2000/svg"><path d="M25 28 Q100 5 175 28 Q195 112 175 197 Q100 220 25 197 Q5 112 25 28 Z" fill="#111827"/><path d="M44 45 Q100 28 156 45 Q166 78 168 112 L32 112 Q34 78 44 45 Z" fill="#DC2626"/><path d="M32 112 L168 112 Q166 146 156 180 Q100 197 44 180 Q34 146 32 112 Z" fill="#FFFFFF"/><text x="100" y="25" fill="#FFFFFF" font-family="Arial, sans-serif" font-weight="900" font-size="16" text-anchor="middle">KOMISI</text><text x="100" y="206" fill="#FFFFFF" font-family="Arial, sans-serif" font-weight="900" font-size="13.5" text-anchor="middle">PEMILIHAN UMUM</text></svg>`;
+        let cachedKpuLogoDataUrl = null;
+
+        async function getKpuLogoForPdf() {
+            if (cachedKpuLogoDataUrl) return cachedKpuLogoDataUrl;
+
+            const tryLoadImg = (url) => new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    try {
+                        const c = document.createElement('canvas');
+                        c.width = img.naturalWidth || 200;
+                        c.height = img.naturalHeight || 225;
+                        const ctx = c.getContext('2d');
+                        ctx.drawImage(img, 0, 0);
+                        resolve(c.toDataURL('image/png'));
+                    } catch (e) {
+                        resolve(null);
+                    }
+                };
+                img.onerror = () => resolve(null);
+                img.src = url;
+            });
+
+            let dataUrl = await tryLoadImg(KPU_LOGO_URL);
+            if (!dataUrl) dataUrl = await tryLoadImg(KPU_LOGO_FALLBACK_URL);
+            if (!dataUrl) {
+                const svgBlob = new Blob([KPU_LOGO_FALLBACK_SVG], { type: 'image/svg+xml;charset=utf-8' });
+                const blobUrl = URL.createObjectURL(svgBlob);
+                dataUrl = await tryLoadImg(blobUrl);
+                URL.revokeObjectURL(blobUrl);
+            }
+            if (dataUrl) cachedKpuLogoDataUrl = dataUrl;
+            return dataUrl;
+        }
+
+        function injectLogos() {
+            const containers = ['header-logo-container', 'hero-logo-container', 'login-logo-container', 'sidebar-logo-container', 'mobile-admin-logo', 'report-logo-container'];
+            containers.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const img = document.createElement('img');
+                img.src = KPU_LOGO_URL;
+                img.alt = 'Logo Resmi KPU';
+                img.className = 'w-full h-full object-contain';
+                img.onerror = function() {
+                    if (!this.dataset.triedFallback) {
+                        this.dataset.triedFallback = '1';
+                        this.src = KPU_LOGO_FALLBACK_URL;
+                    } else {
+                        el.innerHTML = KPU_LOGO_FALLBACK_SVG;
+                    }
+                };
+                el.innerHTML = '';
+                el.appendChild(img);
+            });
+        }
+
+        // -------------------- 2. STATE GLOBAL --------------------
+        let isAdminLoggedIn = false;
+        let allGuests = [];
+        let filteredReportGuests = [];
+        let systemConfig = {
+            instansiName: "KPU KABUPATEN BUTON",
+            instansiAddress: "Alamat: Jl. Balai Kota No. ...., Pasarwajo",
+            instansiPhone: "Telp. (0402) 2810430",
+            instansiEmail: "Email: kpu.buton@gmail.com",
+            welcomeMessage: "Selamat datang di Kantor Komisi Pemilihan Umum Kabupaten Buton. Demi tertib administrasi dan peningkatan mutu pelayanan publik, setiap tamu dimohon untuk mengisi buku tamu digital sebelum menemui pejabat atau staf terkait.",
+            secretaryName: "Ade Irwan Saleh, S.IP",
+            secretaryNip: "NIP. 19750702 200902 1 004",
+            adminUsername: "adminkpubuton",
+            adminPasswordHash: "",
+            purposes: ["Konsultasi", "Koordinasi", "Audiensi", "Penyampaian Surat", "Penelitian", "Permohonan Informasi", "Urusan Administrasi", "Keperluan lainnya"],
+            staffList: [
+                "Ketua KPU Kabupaten Buton",
+                "Anggota KPU Kabupaten Buton",
+                "Sekretaris",
+                "Kasubbag Keuangan, Umum dan Logistik",
+                "Kasubbag Teknis Penyelenggaraan Pemilu & Hukum",
+                "Kasubbag Perencanaan, Data dan Informasi",
+                "Kasubbag Partisipasi, Hubungan Masyarakat dan SDM",
+                "Staf"
+            ]
+        };
+
+        async function hashPassword(password) {
+            const msgUint8 = new TextEncoder().encode(password);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // -------------------- 3. UTILITAS ZONA WAKTU WITA --------------------
+        function getWitaDateParts(dateObj = new Date()) {
+            const formatter = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            const parts = formatter.formatToParts(dateObj);
+            const map = {};
+            parts.forEach(p => map[p.type] = p.value);
+            const hour = map.hour === '24' ? '00' : map.hour;
+            return {
+                year: map.year, month: map.month, day: map.day, hour, minute: map.minute, second: map.second,
+                dateStr: `${map.year}-${map.month}-${map.day}`,
+                timeStr: `${hour}:${map.minute}:${map.second}`,
+                fullDisplay: `${map.day}/${map.month}/${map.year} ${hour}:${map.minute} WITA`
+            };
+        }
+
+        function formatIndoDate(dateObj = new Date()) {
+            return new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Makassar', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(dateObj);
+        }
+
+        function formatIndoDateShort(dateObj = new Date()) {
+            return new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'long', year: 'numeric' }).format(dateObj);
+        }
+
+        function updateLiveClocks() {
+            const now = new Date();
+            const wita = getWitaDateParts(now);
+            const indoDate = formatIndoDate(now);
+            const elDate = document.getElementById('live-clock-date');
+            const elTime = document.getElementById('live-clock-time');
+            const elFormTs = document.getElementById('form-live-timestamp');
+            const elAdminClock = document.getElementById('admin-live-clock');
+            const elSignDate = document.getElementById('report-sign-date');
+
+            if (elDate) elDate.textContent = indoDate;
+            if (elTime) elTime.textContent = `${wita.timeStr} WITA`;
+            if (elFormTs) elFormTs.textContent = `${indoDate}, Pukul ${wita.hour}:${wita.minute}:${wita.second} WITA`;
+            if (elAdminClock) elAdminClock.textContent = `${wita.day}/${wita.month}/${wita.year} • ${wita.timeStr} WITA`;
+            if (elSignDate) elSignDate.textContent = `Pasarwajo, ${formatIndoDateShort(now)}`;
+        }
+
+        // -------------------- 3B. SIGNATURE PAD --------------------
+        let sigCanvas = null, sigCtx = null, isDrawingSig = false, hasSigned = false;
+
+        function initSignaturePad() {
+            sigCanvas = document.getElementById('signature-canvas');
+            if (!sigCanvas) return;
+            sigCtx = sigCanvas.getContext('2d');
+
+            const resizeCanvas = () => {
+                const ratio = Math.max(window.devicePixelRatio || 1, 1);
+                const rect = sigCanvas.getBoundingClientRect();
+                if (rect.width === 0) return;
+                sigCanvas.width = rect.width * ratio;
+                sigCanvas.height = rect.height * ratio;
+                sigCtx.scale(ratio, ratio);
+                sigCtx.lineWidth = 2.4;
+                sigCtx.lineCap = 'round';
+                sigCtx.lineJoin = 'round';
+                sigCtx.strokeStyle = '#0F172A';
+            };
+            window.addEventListener('resize', resizeCanvas);
+            sigCanvas._resize = resizeCanvas;
+
+            const getCoords = (e) => {
+                const rect = sigCanvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return { x: clientX - rect.left, y: clientY - rect.top };
+            };
+
+            const startDraw = (e) => {
+                isDrawingSig = true; hasSigned = true;
+                const ph = document.getElementById('signature-placeholder');
+                if (ph) ph.classList.add('hidden');
+                const pos = getCoords(e);
+                sigCtx.beginPath();
+                sigCtx.moveTo(pos.x, pos.y);
+                if (e.cancelable) e.preventDefault();
+            };
+
+            const moveDraw = (e) => {
+                if (!isDrawingSig) return;
+                const pos = getCoords(e);
+                sigCtx.lineTo(pos.x, pos.y);
+                sigCtx.stroke();
+                if (e.cancelable) e.preventDefault();
+            };
+
+            const endDraw = () => { isDrawingSig = false; };
+
+            sigCanvas.addEventListener('mousedown', startDraw);
+            sigCanvas.addEventListener('mousemove', moveDraw);
+            window.addEventListener('mouseup', endDraw);
+            sigCanvas.addEventListener('touchstart', startDraw, { passive: false });
+            sigCanvas.addEventListener('touchmove', moveDraw, { passive: false });
+            sigCanvas.addEventListener('touchend', endDraw);
+        }
+
+        window.clearSignaturePad = function() {
+            if (!sigCanvas || !sigCtx) return;
+            sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+            hasSigned = false;
+            const ph = document.getElementById('signature-placeholder');
+            if (ph) ph.classList.remove('hidden');
+        };
+
+        function getSignatureDataUrl() {
+            return (!sigCanvas || !hasSigned) ? '' : sigCanvas.toDataURL('image/png');
+        }
+
+        // -------------------- 4. SINKRONISASI DATA --------------------
+        async function initApp() {
+            injectLogos();
+            initSignaturePad();
+            lucide.createIcons();
+            updateLiveClocks();
+            setInterval(updateLiveClocks, 1000);
+
+            systemConfig.adminPasswordHash = await hashPassword("kpubuton2026");
+
+            const gasInput = document.getElementById('set-gas-url');
+            if (gasInput) gasInput.value = isHostedInGAS ? 'Terhubung Otomatis (Hosted di Apps Script)' : GAS_WEB_APP_URL;
+
+            if (isHostedInGAS || GAS_WEB_APP_URL) {
+                await syncFromGoogleAppsScript();
+                setInterval(() => {
+                    if (isAdminLoggedIn && (isHostedInGAS || GAS_WEB_APP_URL)) {
+                        syncFromGoogleAppsScript(true);
+                    }
+                }, 20000);
+            } else {
+                fallbackLocalStorageInit();
+            }
+
+            if (sessionStorage.getItem('kpu_admin_session') === 'true') {
+                isAdminLoggedIn = true;
+            }
+        }
+
+        async function syncFromGoogleAppsScript(silent = false) {
+            const badge = document.getElementById('gas-status-badge');
+            try {
+                const result = await callGasBackend({ action: 'getAll' });
+                if (result && result.status === 'success') {
+                    if (result.config) {
+                        systemConfig = { ...systemConfig, ...result.config };
+                        localStorage.setItem('kpu_buton_config', JSON.stringify(systemConfig));
+                    }
+                    allGuests = Array.isArray(result.guests) ? result.guests : [];
+                    allGuests.forEach(g => {
+                        if (g.timestampMs) {
+                            const p = getWitaDateParts(new Date(Number(g.timestampMs)));
+                            g.dateStr = p.dateStr;
+                            g.year = p.year;
+                            g.month = p.month;
+                            g.day = p.day;
+                        } else if (g.dateStr && /^\d{4}-\d{2}-\d{2}/.test(String(g.dateStr))) {
+                            const cleanDate = String(g.dateStr).slice(0, 10);
+                            g.dateStr = cleanDate;
+                            g.year = cleanDate.slice(0, 4);
+                            g.month = cleanDate.slice(5, 7);
+                            g.day = cleanDate.slice(8, 10);
+                        }
+                    });
+                    allGuests.sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
+                    localStorage.setItem('kpu_buton_guests', JSON.stringify(allGuests));
+                    applyConfigToUI();
+                    refreshAdminUI();
+                    if (badge) badge.innerHTML = `<span class="text-emerald-600 font-semibold">Status: Terhubung ke Google Sheets (${allGuests.length} data)</span>`;
+                } else {
+                    throw new Error((result && result.message) || 'Gagal membaca data GAS');
+                }
+            } catch (err) {
+                console.error("GAS Sync Error:", err);
+                if (badge) badge.innerHTML = `<span class="text-red-600 font-semibold">Status: Gagal terhubung ke Google Apps Script (Menggunakan cache lokal)</span>`;
+                if (!silent) fallbackLocalStorageInit();
+            }
+        }
+
+        window.saveGasUrlSetting = async function() {
+            if (isHostedInGAS) {
+                showToast('Aplikasi berjalan langsung di Google Apps Script (sudah terhubung otomatis).', 'info');
+                return;
+            }
+            const url = document.getElementById('set-gas-url').value.trim();
+            GAS_WEB_APP_URL = url;
+            localStorage.setItem('kpu_buton_gas_url', url);
+            if (url) {
+                showToast('Menghubungkan ke Google Apps Script...', 'info');
+                await syncFromGoogleAppsScript();
+                showToast('Koneksi Google Apps Script berhasil diperbarui.', 'success');
+            } else {
+                showToast('URL dikosongkan. Beralih ke penyimpanan lokal browser.', 'info');
+                fallbackLocalStorageInit();
+            }
+        };
+
+        function fallbackLocalStorageInit() {
+            const savedCfg = localStorage.getItem('kpu_buton_config');
+            if (savedCfg) systemConfig = { ...systemConfig, ...JSON.parse(savedCfg) };
+            else localStorage.setItem('kpu_buton_config', JSON.stringify(systemConfig));
+            applyConfigToUI();
+
+            const savedGuests = localStorage.getItem('kpu_buton_guests');
+            allGuests = savedGuests ? JSON.parse(savedGuests) : [];
+            allGuests.sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
+            refreshAdminUI();
+        }
+
+        async function saveConfigToStorage() {
+            localStorage.setItem('kpu_buton_config', JSON.stringify(systemConfig));
+            if (isHostedInGAS || GAS_WEB_APP_URL) {
+                try {
+                    await callGasBackend({ action: 'saveConfig', config: systemConfig });
+                } catch (e) {
+                    console.error("Gagal simpan config ke GAS:", e);
+                }
+            }
+            applyConfigToUI();
+        }
+
+        function applyConfigToUI() {
+            const subRegionName = systemConfig.instansiName.replace(/^KPU\s+/i, '').trim() || systemConfig.instansiName;
+            document.getElementById('header-instansi-sub').textContent = subRegionName;
+            document.getElementById('hero-instansi-title').textContent = systemConfig.instansiName;
+            document.getElementById('hero-welcome-msg').textContent = systemConfig.welcomeMessage;
+            document.getElementById('footer-instansi-name').textContent = `Komisi Pemilihan Umum (${systemConfig.instansiName})`;
+            document.getElementById('footer-instansi-address').textContent = systemConfig.instansiAddress;
+
+            document.getElementById('report-kop-instansi').textContent = subRegionName;
+            document.getElementById('report-kop-alamat').textContent = systemConfig.instansiAddress;
+            const kopTelpEl = document.getElementById('report-kop-telp');
+            const kopEmailEl = document.getElementById('report-kop-email');
+            if (kopTelpEl) kopTelpEl.textContent = systemConfig.instansiPhone || 'Telp. (0402) 2810430';
+            if (kopEmailEl) kopEmailEl.textContent = systemConfig.instansiEmail || 'Email: kpu.buton@gmail.com';
+            document.getElementById('report-sign-name').textContent = systemConfig.secretaryName;
+            document.getElementById('report-sign-nip').textContent = systemConfig.secretaryNip;
+
+            document.getElementById('set-instansi-name').value = systemConfig.instansiName;
+            document.getElementById('set-instansi-address').value = systemConfig.instansiAddress;
+            document.getElementById('set-welcome-msg').value = systemConfig.welcomeMessage;
+            document.getElementById('set-sec-name').value = systemConfig.secretaryName;
+            document.getElementById('set-sec-nip').value = systemConfig.secretaryNip;
+            document.getElementById('set-admin-user').value = systemConfig.adminUsername;
+
+            populateSelectOptions('g-keperluan', systemConfig.purposes, '-- Pilih Keperluan Kunjungan --');
+            populateSelectOptions('g-bertemu', systemConfig.staffList, '-- Pilih Pejabat / Bagian Tujuan --');
+            populateSelectOptions('filter-keperluan', systemConfig.purposes, 'Semua Keperluan');
+            populateSelectOptions('edit-g-keperluan', systemConfig.purposes, '-- Pilih Keperluan --');
+            populateSelectOptions('edit-g-bertemu', systemConfig.staffList, '-- Pilih Tujuan --');
+            renderMasterLists();
+        }
+
+        function populateSelectOptions(selectId, items, defaultText) {
+            const sel = document.getElementById(selectId);
+            if (!sel) return;
+            const currentVal = sel.value;
+            sel.innerHTML = `<option value="">${defaultText}</option>`;
+            items.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item;
+                opt.textContent = item;
+                sel.appendChild(opt);
+            });
+            if (currentVal && items.includes(currentVal)) sel.value = currentVal;
+        }
+
+        // -------------------- 5. NAVIGASI & LOGIN --------------------
+        window.switchView = function(viewName) {
+            const publicView = document.getElementById('public-view');
+            const loginView = document.getElementById('login-view');
+            const adminView = document.getElementById('admin-view');
+
+            publicView.classList.add('hidden');
+            loginView.classList.add('hidden'); loginView.classList.remove('flex');
+            adminView.classList.add('hidden'); adminView.classList.remove('flex');
+
+            if (viewName === 'public') {
+                publicView.classList.remove('hidden');
+                resetPublicToLanding();
+            } else if (viewName === 'login') {
+                if (isAdminLoggedIn) { switchView('admin'); return; }
+                loginView.classList.remove('hidden'); loginView.classList.add('flex');
+                document.getElementById('login-error-box').classList.add('hidden');
+                document.getElementById('admin-login-form').reset();
+            } else if (viewName === 'admin') {
+                if (!isAdminLoggedIn) { switchView('login'); return; }
+                adminView.classList.remove('hidden'); adminView.classList.add('flex');
+                refreshAdminUI();
+            }
+            lucide.createIcons();
+        };
+
+        window.handleAdminLogin = async function(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim();
+            const password = document.getElementById('login-password').value;
+            const errBox = document.getElementById('login-error-box');
+            const inputHash = await hashPassword(password);
+
+            if (username === systemConfig.adminUsername && inputHash === systemConfig.adminPasswordHash) {
+                isAdminLoggedIn = true;
+                sessionStorage.setItem('kpu_admin_session', 'true');
+                errBox.classList.add('hidden');
+                showToast('Login berhasil! Selamat datang di Dashboard Administrator.', 'success');
+                switchView('admin');
+            } else {
+                errBox.textContent = 'Username atau password administrator tidak valid.';
+                errBox.classList.remove('hidden');
+            }
+        };
+
+        window.handleAdminLogout = function() {
+            showConfirmModal('Keluar dari Dashboard', 'Apakah Anda yakin ingin keluar (logout) dari sesi Administrator?', () => {
+                isAdminLoggedIn = false;
+                sessionStorage.removeItem('kpu_admin_session');
+                showToast('Anda telah keluar dari sesi Administrator.', 'info');
+                switchView('public');
+            });
+        };
+
+        window.togglePasswordVisibility = function(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (input.type === 'password') {
+                input.type = 'text'; icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password'; icon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        };
+
+        // -------------------- 6. FORMULIR PENGUNJUNG --------------------
+        window.showGuestForm = function() {
+            document.getElementById('public-landing').classList.add('hidden');
+            document.getElementById('public-success-section').classList.add('hidden');
+            document.getElementById('public-form-section').classList.remove('hidden');
+            document.getElementById('guest-form').reset();
+            if (sigCanvas && sigCanvas._resize) sigCanvas._resize();
+            clearSignaturePad();
+            updateLiveClocks();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        window.resetPublicToLanding = function() {
+            document.getElementById('public-form-section').classList.add('hidden');
+            document.getElementById('public-success-section').classList.add('hidden');
+            document.getElementById('public-landing').classList.remove('hidden');
+            if (window._successAutoTimer) clearTimeout(window._successAutoTimer);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        window.handleGuestSubmit = async function(e) {
+            e.preventDefault();
+            if (!hasSigned) {
+                showToast('Mohon bubuhkan tanda tangan atau paraf Anda terlebih dahulu.', 'error');
+                return;
+            }
+
+            try {
+                const now = new Date();
+                const wita = getWitaDateParts(now);
+                // Nomor urut registrasi diawali dengan 5 digit (00001, 00002, dst.) + kode belakang Reg-DDMMYYYY
+                let maxSeq = 0;
+                allGuests.forEach(g => {
+                    const match = String(g.regNumber || '').match(/^(\d{4,5})/);
+                    if (match) {
+                        const num = parseInt(match[1], 10);
+                        if (num > maxSeq) maxSeq = num;
+                    }
+                });
+                const nextSeq = String(Math.max(maxSeq, allGuests.length) + 1).padStart(5, '0');
+                const regNumber = `${nextSeq}/Reg-${wita.day}${wita.month}${wita.year}`;
+                const tempId = 'GAS-' + now.getTime();
+
+                const newGuest = {
+                    id: tempId,
+                    regNumber: regNumber,
+                    nama: document.getElementById('g-nama').value.trim(),
+                    hp: document.getElementById('g-hp').value.trim() || '-',
+                    instansi: document.getElementById('g-instansi').value.trim(),
+                    jabatan: document.getElementById('g-jabatan').value.trim() || '-',
+                    alamat: document.getElementById('g-alamat').value.trim() || '-',
+                    keperluan: document.getElementById('g-keperluan').value,
+                    bertemu: document.getElementById('g-bertemu').value,
+                    keterangan: document.getElementById('g-keterangan').value.trim() || '-',
+                    signature: getSignatureDataUrl(),
+                    dateStr: wita.dateStr, year: wita.year, month: wita.month, day: wita.day,
+                    timeStr: wita.timeStr, fullDisplay: wita.fullDisplay, timestampMs: now.getTime()
+                };
+
+                // Langsung tampilkan layar berhasil secara instan tanpa menunggu antrean jaringan
+                allGuests.unshift(newGuest);
+                localStorage.setItem('kpu_buton_guests', JSON.stringify(allGuests));
+                refreshAdminUI();
+
+                document.getElementById('success-guest-reg').textContent = newGuest.regNumber;
+                document.getElementById('success-guest-name').textContent = newGuest.nama;
+                document.getElementById('success-guest-target').textContent = newGuest.bertemu;
+                document.getElementById('success-guest-time').textContent = newGuest.fullDisplay;
+
+                document.getElementById('public-form-section').classList.add('hidden');
+                document.getElementById('public-success-section').classList.remove('hidden');
+                showToast('Kunjungan Anda berhasil dicatat!', 'success');
+                lucide.createIcons();
+
+                // Otomatis kembali ke halaman utama dalam 3.5 detik agar antrean tamu berikutnya lebih cepat
+                if (window._successAutoTimer) clearTimeout(window._successAutoTimer);
+                window._successAutoTimer = setTimeout(() => {
+                    resetPublicToLanding();
+                }, 3500);
+
+                // Simpan ke Google Sheets di latar belakang
+                if (isHostedInGAS || GAS_WEB_APP_URL) {
+                    callGasBackend({ action: 'addGuest', data: newGuest })
+                        .then(result => {
+                            if (result && result.id) {
+                                newGuest.id = result.id;
+                                localStorage.setItem('kpu_buton_guests', JSON.stringify(allGuests));
+                            }
+                        })
+                        .catch(err => console.error("Background sync error:", err));
+                }
+            } catch (err) {
+                console.error("Submit error:", err);
+                showToast('Terjadi kesalahan saat menyimpan data kunjungan.', 'error');
+            }
+        };
+
+        // -------------------- 7. DASHBOARD & STATISTIK ADMIN --------------------
+        let dailyChartInstance = null, monthlyChartInstance = null, yearlyChartInstance = null;
+
+        window.switchAdminTab = function(tabName) {
+            ['dashboard', 'guests', 'reports', 'settings'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+            });
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.admin-nav-btn').forEach(btn => {
+                btn.classList.remove('bg-kpu-maroon', 'text-white', 'shadow-sm');
+                btn.classList.add('text-slate-300', 'hover:bg-slate-800', 'hover:text-white');
+            });
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-300', 'hover:bg-slate-800', 'hover:text-white');
+                activeBtn.classList.add('bg-kpu-maroon', 'text-white', 'shadow-sm');
+            }
+
+            const titles = {
+                dashboard: ['Dashboard Statistik Kunjungan', 'Ringkasan aktivitas tamu di Kantor KPU Kabupaten Buton'],
+                guests: ['Data Buku Tamu', 'Kelola, cari, saring, dan perbarui seluruh catatan kunjungan tamu'],
+                reports: ['Rekap & Laporan Kunjungan', 'Susun, cetak, dan ekspor laporan resmi kunjungan tamu'],
+                settings: ['Manajemen Data & Pengaturan', 'Atur daftar pejabat, keperluan kunjungan, identitas, & keamanan akun']
+            };
+            if (titles[tabName]) {
+                document.getElementById('admin-page-title').textContent = titles[tabName][0];
+                document.getElementById('admin-page-subtitle').textContent = titles[tabName][1];
+            }
+
+            if (tabName === 'reports') generateReportData();
+            if (tabName === 'guests') renderGuestsTable();
+            if (tabName === 'dashboard') updateDashboardStats();
+
+            const sidebar = document.getElementById('admin-sidebar');
+            if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+                toggleMobileSidebar();
+            }
+            lucide.createIcons();
+        };
+
+        window.toggleMobileSidebar = function() {
+            document.getElementById('admin-sidebar').classList.toggle('-translate-x-full');
+            document.getElementById('sidebar-overlay').classList.toggle('hidden');
+        };
+
+        function refreshAdminUI() {
+            updateDashboardStats();
+            updateYearFilterOptions();
+            renderGuestsTable();
+            generateReportData();
+            lucide.createIcons();
+        }
+
+        function updateDashboardStats() {
+            const nowWita = getWitaDateParts(new Date());
+            const currentMonthPrefix = `${nowWita.year}-${nowWita.month}`;
+            document.getElementById('stat-today').textContent = allGuests.filter(g => g.dateStr === nowWita.dateStr).length;
+            document.getElementById('stat-month').textContent = allGuests.filter(g => (g.dateStr || '').startsWith(currentMonthPrefix)).length;
+            document.getElementById('stat-year').textContent = allGuests.filter(g => g.year === nowWita.year).length;
+            document.getElementById('stat-total').textContent = allGuests.length;
+
+            const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            document.getElementById('stat-month-label').textContent = `${monthNames[parseInt(nowWita.month, 10) - 1]} ${nowWita.year}`;
+            document.getElementById('stat-year-label').textContent = `Tahun ${nowWita.year}`;
+
+            renderRecentGuestsTable();
+            renderCharts(nowWita);
+        }
+
+        function renderRecentGuestsTable() {
+            const tbody = document.getElementById('recent-guests-tbody');
+            const recent = allGuests.slice(0, 10);
+            if (recent.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 text-sm">Belum ada data kunjungan tamu yang tercatat.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = recent.map((g, idx) => `
+                <tr class="hover:bg-slate-50/80 transition">
+                    <td class="py-3.5 px-4 font-semibold text-slate-600">${idx + 1}</td>
+                    <td class="py-3.5 px-4 text-xs font-medium text-slate-700 whitespace-nowrap">${escapeHtml(g.fullDisplay)}</td>
+                    <td class="py-3.5 px-4 font-bold text-slate-900">${escapeHtml(g.nama)}</td>
+                    <td class="py-3.5 px-4 text-slate-600">${escapeHtml(g.instansi)}</td>
+                    <td class="py-3.5 px-4 text-slate-600 font-mono text-xs">${escapeHtml(g.hp)}</td>
+                    <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-50 text-kpu-maroon">${escapeHtml(g.keperluan)}</span></td>
+                    <td class="py-3.5 px-4 text-slate-700 font-medium">${escapeHtml(g.bertemu)}</td>
+                    <td class="py-3.5 px-4 text-center"><button onclick="openGuestModal('${g.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-kpu-maroon hover:text-white text-slate-700 transition">Detail</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function renderCharts(nowWita) {
+            if (typeof Chart === 'undefined') return;
+            const dailyLabels = [], dailyValues = [];
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(); d.setDate(d.getDate() - i);
+                const p = getWitaDateParts(d);
+                dailyLabels.push(`${p.day}/${p.month}`);
+                dailyValues.push(allGuests.filter(g => g.dateStr === p.dateStr).length);
+            }
+            const ctxDaily = document.getElementById('chart-daily');
+            if (ctxDaily) {
+                if (dailyChartInstance) dailyChartInstance.destroy();
+                dailyChartInstance = new Chart(ctxDaily, {
+                    type: 'bar',
+                    data: { labels: dailyLabels, datasets: [{ label: 'Jumlah Tamu', data: dailyValues, backgroundColor: '#7A0C14', borderRadius: 6 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+                });
+            }
+
+            const monthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const monthlyValues = monthShort.map((_, idx) => {
+                const mStr = String(idx + 1).padStart(2, '0');
+                return allGuests.filter(g => g.year === nowWita.year && g.month === mStr).length;
+            });
+            const ctxMonthly = document.getElementById('chart-monthly');
+            if (ctxMonthly) {
+                if (monthlyChartInstance) monthlyChartInstance.destroy();
+                monthlyChartInstance = new Chart(ctxMonthly, {
+                    type: 'line',
+                    data: { labels: monthShort, datasets: [{ label: `Tahun ${nowWita.year}`, data: monthlyValues, borderColor: '#D97706', backgroundColor: 'rgba(217, 119, 6, 0.12)', fill: true, tension: 0.35, pointBackgroundColor: '#D97706' }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+                });
+            }
+
+            const currentYrNum = parseInt(nowWita.year, 10);
+            const yearLabels = [String(currentYrNum - 2), String(currentYrNum - 1), String(currentYrNum)];
+            const yearlyValues = yearLabels.map(yr => allGuests.filter(g => g.year === yr).length);
+            const ctxYearly = document.getElementById('chart-yearly');
+            if (ctxYearly) {
+                if (yearlyChartInstance) yearlyChartInstance.destroy();
+                yearlyChartInstance = new Chart(ctxYearly, {
+                    type: 'bar',
+                    data: { labels: yearLabels, datasets: [{ label: 'Total Kunjungan', data: yearlyValues, backgroundColor: ['#94A3B8', '#475569', '#1E3A8A'], borderRadius: 6 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+                });
+            }
+        }
+
+        function updateYearFilterOptions() {
+            const sel = document.getElementById('filter-year');
+            if (!sel) return;
+            const currentVal = sel.value;
+            const years = [...new Set(allGuests.map(g => g.year).filter(Boolean))].sort((a, b) => b - a);
+            const currentYr = getWitaDateParts().year;
+            if (!years.includes(currentYr)) years.unshift(currentYr);
+            sel.innerHTML = `<option value="">Semua Tahun</option>`;
+            years.forEach(y => { sel.innerHTML += `<option value="${y}">${y}</option>`; });
+            if (currentVal) sel.value = currentVal;
+        }
+
+        window.renderGuestsTable = function() {
+            const search = (document.getElementById('filter-search')?.value || '').toLowerCase().trim();
+            const keperluan = document.getElementById('filter-keperluan')?.value || '';
+            const sortOrder = document.getElementById('filter-sort')?.value || 'newest';
+            const dateVal = document.getElementById('filter-date')?.value || '';
+            const monthVal = document.getElementById('filter-month')?.value || '';
+            const yearVal = document.getElementById('filter-year')?.value || '';
+
+            let filtered = allGuests.filter(g => {
+                const matchSearch = !search || (g.nama || '').toLowerCase().includes(search) || (g.instansi || '').toLowerCase().includes(search);
+                return matchSearch && (!keperluan || g.keperluan === keperluan) && (!dateVal || g.dateStr === dateVal) && (!monthVal || g.month === monthVal) && (!yearVal || g.year === yearVal);
+            });
+
+            filtered.sort((a, b) => sortOrder === 'newest' ? ((b.timestampMs || 0) - (a.timestampMs || 0)) : ((a.timestampMs || 0) - (b.timestampMs || 0)));
+            document.getElementById('filtered-count').textContent = filtered.length;
+            const tbody = document.getElementById('all-guests-tbody');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="11" class="py-10 text-center text-slate-400 text-sm">Tidak ada data kunjungan yang sesuai dengan kriteria pencarian.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((g, idx) => {
+                const rawReg = String(g.regNumber || '');
+                const seqMatch = rawReg.match(/^(\d{1,5})/);
+                const seqFormatted = seqMatch ? seqMatch[1].padStart(5, '0') : String(filtered.length - idx).padStart(5, '0');
+                const dateSuffix = (g.day && g.month && g.year) ? `${g.day}${g.month}${g.year}` : (rawReg.split('Reg-')[1] || '');
+                const displayReg = dateSuffix ? `${seqFormatted}/Reg-${dateSuffix}` : (rawReg || '-');
+                return `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3.5 px-4 font-semibold text-slate-600">${idx + 1}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <div class="text-xs font-mono font-bold text-kpu-maroon">${escapeHtml(displayReg)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(g.fullDisplay)}</div>
+                    </td>
+                    <td class="py-3.5 px-4 font-bold text-slate-900">${escapeHtml(g.nama)}</td>
+                    <td class="py-3.5 px-4">
+                        <div class="text-slate-800 font-medium">${escapeHtml(g.instansi)}</div>
+                        <div class="text-xs text-slate-400">${escapeHtml(g.jabatan || '-')}</div>
+                    </td>
+                    <td class="py-3.5 px-4 text-xs text-slate-600 max-w-[160px]">${escapeHtml(g.alamat || '-')}</td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">${escapeHtml(g.hp)}</td>
+                    <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-50 text-kpu-maroon">${escapeHtml(g.keperluan)}</span></td>
+                    <td class="py-3.5 px-4 text-slate-700 font-medium">${escapeHtml(g.bertemu)}</td>
+                    <td class="py-3.5 px-4 text-xs text-slate-600 max-w-[180px]">${escapeHtml(g.keterangan || '-')}</td>
+                    <td class="py-2 px-4 text-center">
+                        ${g.signature ? `<img src="${g.signature}" alt="Paraf ${escapeHtml(g.nama)}" class="h-9 mx-auto object-contain bg-white rounded border border-slate-200 px-1">` : `<span class="text-xs text-slate-400">-</span>`}
+                    </td>
+                    <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                        <button onclick="openGuestModal('${g.id}')" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition" title="Lihat / Edit"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                        <button onclick="deleteGuestRecord('${g.id}', '${escapeHtml(g.nama)}')" class="p-2 rounded-lg text-red-600 hover:bg-red-50 transition" title="Hapus Data"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>
+            `;
+            }).join('');
+            lucide.createIcons();
+        };
+
+        window.resetGuestFilters = function() {
+            document.getElementById('filter-search').value = '';
+            document.getElementById('filter-keperluan').value = '';
+            document.getElementById('filter-sort').value = 'newest';
+            document.getElementById('filter-date').value = '';
+            document.getElementById('filter-month').value = '';
+            document.getElementById('filter-year').value = '';
+            renderGuestsTable();
+        };
+
+        window.openGuestModal = function(guestId) {
+            const g = allGuests.find(item => item.id === guestId);
+            if (!g) return;
+            document.getElementById('edit-g-id').value = g.id;
+            document.getElementById('modal-guest-reg').textContent = g.regNumber || 'ID: ' + g.id;
+            document.getElementById('edit-g-nama').value = g.nama || '';
+            document.getElementById('edit-g-hp').value = g.hp === '-' ? '' : (g.hp || '');
+            document.getElementById('edit-g-instansi').value = g.instansi || '';
+            document.getElementById('edit-g-jabatan').value = g.jabatan === '-' ? '' : (g.jabatan || '');
+            document.getElementById('edit-g-alamat').value = g.alamat === '-' ? '' : (g.alamat || '');
+            document.getElementById('edit-g-keperluan').value = g.keperluan || '';
+            document.getElementById('edit-g-bertemu').value = g.bertemu || '';
+            document.getElementById('edit-g-keterangan').value = g.keterangan === '-' ? '' : (g.keterangan || '');
+            document.getElementById('edit-g-waktu').textContent = g.fullDisplay || '-';
+
+            const modal = document.getElementById('guest-modal');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            lucide.createIcons();
+        };
+
+        window.closeGuestModal = function() {
+            const modal = document.getElementById('guest-modal');
+            modal.classList.add('hidden'); modal.classList.remove('flex');
+        };
+
+        window.handleUpdateGuest = async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-g-id').value;
+            const updatedFields = {
+                nama: document.getElementById('edit-g-nama').value.trim(),
+                hp: document.getElementById('edit-g-hp').value.trim() || '-',
+                instansi: document.getElementById('edit-g-instansi').value.trim(),
+                jabatan: document.getElementById('edit-g-jabatan').value.trim() || '-',
+                alamat: document.getElementById('edit-g-alamat').value.trim() || '-',
+                keperluan: document.getElementById('edit-g-keperluan').value,
+                bertemu: document.getElementById('edit-g-bertemu').value,
+                keterangan: document.getElementById('edit-g-keterangan').value.trim() || '-'
+            };
+            try {
+                if (isHostedInGAS || GAS_WEB_APP_URL) {
+                    await callGasBackend({ action: 'updateGuest', id: id, data: updatedFields });
+                }
+                const idx = allGuests.findIndex(item => item.id === id);
+                if (idx !== -1) {
+                    allGuests[idx] = { ...allGuests[idx], ...updatedFields };
+                    localStorage.setItem('kpu_buton_guests', JSON.stringify(allGuests));
+                    refreshAdminUI();
+                }
+                closeGuestModal();
+                showToast('Data kunjungan berhasil diperbarui.', 'success');
+            } catch (err) {
+                showToast('Gagal memperbarui data.', 'error');
+            }
+        };
+
+        window.deleteGuestRecord = function(id, guestName) {
+            showConfirmModal('Hapus Data Kunjungan', `Apakah Anda yakin ingin menghapus data kunjungan atas nama "${guestName}"? Tindakan ini tidak dapat dibatalkan.`, async () => {
+                try {
+                    if (isHostedInGAS || GAS_WEB_APP_URL) {
+                        await callGasBackend({ action: 'deleteGuest', id: id });
+                    }
+                    allGuests = allGuests.filter(item => item.id !== id);
+                    localStorage.setItem('kpu_buton_guests', JSON.stringify(allGuests));
+                    refreshAdminUI();
+                    showToast('Data kunjungan berhasil dihapus.', 'success');
+                } catch (err) {
+                    showToast('Gagal menghapus data kunjungan.', 'error');
+                }
+            });
+        };
+
+        window.handleReportPeriodChange = function() {
+            const type = document.getElementById('report-period-type').value;
+            const boxStart = document.getElementById('custom-date-start-box');
+            const boxEnd = document.getElementById('custom-date-end-box');
+            if (type === 'custom') {
+                boxStart.classList.remove('hidden'); boxEnd.classList.remove('hidden');
+                const today = getWitaDateParts().dateStr;
+                if (!document.getElementById('report-start-date').value) document.getElementById('report-start-date').value = today;
+                if (!document.getElementById('report-end-date').value) document.getElementById('report-end-date').value = today;
+            } else {
+                boxStart.classList.add('hidden'); boxEnd.classList.add('hidden');
+            }
+            generateReportData();
+        };
+
+        window.generateReportData = function() {
+            const type = document.getElementById('report-period-type')?.value || 'monthly';
+            const now = new Date();
+            const nowWita = getWitaDateParts(now);
+            let periodLabel = '';
+
+            const getGuestDateStr = (g) => {
+                if (g.timestampMs) return getWitaDateParts(new Date(Number(g.timestampMs))).dateStr;
+                if (g.dateStr && /^\d{4}-\d{2}-\d{2}/.test(String(g.dateStr))) return String(g.dateStr).slice(0, 10);
+                return '';
+            };
+
+            if (type === 'daily') {
+                filteredReportGuests = allGuests.filter(g => getGuestDateStr(g) === nowWita.dateStr);
+                periodLabel = `Harian (${formatIndoDateShort(now)})`;
+            } else if (type === 'weekly') {
+                const sevenDaysAgo = now.getTime() - (7 * 24 * 60 * 60 * 1000);
+                filteredReportGuests = allGuests.filter(g => (Number(g.timestampMs) || 0) >= sevenDaysAgo);
+                periodLabel = `Mingguan (7 Hari Terakhir s.d. ${formatIndoDateShort(now)})`;
+            } else if (type === 'monthly') {
+                const prefix = `${nowWita.year}-${nowWita.month}`;
+                filteredReportGuests = allGuests.filter(g => getGuestDateStr(g).startsWith(prefix));
+                const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                periodLabel = `Bulan ${monthNames[parseInt(nowWita.month, 10) - 1]} ${nowWita.year}`;
+            } else if (type === 'yearly') {
+                filteredReportGuests = allGuests.filter(g => getGuestDateStr(g).startsWith(nowWita.year));
+                periodLabel = `Tahun ${nowWita.year}`;
+            } else if (type === 'custom') {
+                const start = document.getElementById('report-start-date').value;
+                const end = document.getElementById('report-end-date').value;
+                filteredReportGuests = allGuests.filter(g => {
+                    const dStr = getGuestDateStr(g);
+                    return (!start || dStr >= start) && (!end || dStr <= end);
+                });
+                periodLabel = `${start || '...'} s.d. ${end || '...'}`;
+            } else {
+                filteredReportGuests = [...allGuests];
+                periodLabel = 'Seluruh Riwayat Kunjungan';
+            }
+
+            filteredReportGuests.sort((a, b) => (Number(a.timestampMs) || 0) - (Number(b.timestampMs) || 0));
+            document.getElementById('report-period-label').textContent = `Periode: ${periodLabel}`;
+            document.getElementById('report-total-badge').textContent = filteredReportGuests.length;
+
+            renderRekapSummary('rekap-instansi-list', countByField(filteredReportGuests, 'instansi'));
+            renderRekapSummary('rekap-keperluan-list', countByField(filteredReportGuests, 'keperluan'));
+            renderRekapSummary('rekap-bertemu-list', countByField(filteredReportGuests, 'bertemu'));
+
+            const tbody = document.getElementById('report-table-tbody');
+            if (filteredReportGuests.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="11" class="border border-slate-400 py-6 text-center text-slate-500">Tidak ada data kunjungan pada periode yang dipilih.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filteredReportGuests.map((g, idx) => `
+                <tr>
+                    <td class="border border-slate-400 py-2 px-2 text-center">${idx + 1}</td>
+                    <td class="border border-slate-400 py-2 px-2 whitespace-nowrap">${escapeHtml(g.fullDisplay || '-')}</td>
+                    <td class="border border-slate-400 py-2 px-2 font-semibold">${escapeHtml(g.nama || '-')}</td>
+                    <td class="border border-slate-400 py-2 px-2 font-mono whitespace-nowrap">${escapeHtml(g.hp || '-')}</td>
+                    <td class="border border-slate-400 py-2 px-2">${escapeHtml(g.instansi || '-')}</td>
+                    <td class="border border-slate-400 py-2 px-2">${escapeHtml(g.jabatan || '-')}</td>
+                    <td class="border border-slate-400 py-2 px-2">${escapeHtml(g.alamat || '-')}</td>
+                    <td class="border border-slate-400 py-2 px-2">${escapeHtml(g.keperluan || '-')}</td>
+                    <td class="border border-slate-400 py-2 px-2">${escapeHtml(g.bertemu || '-')}</td>
+                    <td class="border border-slate-400 py-2 px-2">${escapeHtml(g.keterangan || '-')}</td>
+                    <td class="border border-slate-400 py-1 px-2 text-center align-middle">
+                        ${g.signature ? `<img src="${g.signature}" alt="TTD ${escapeHtml(g.nama)}" class="h-9 mx-auto object-contain">` : `<span class="text-[10px] text-slate-400">-</span>`}
+                    </td>
+                </tr>
+            `).join('');
+        };
+
+        function countByField(arr, field) {
+            const counts = {};
+            arr.forEach(item => { const key = item[field] || 'Lainnya'; counts[key] = (counts[key] || 0) + 1; });
+            return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        }
+
+        function renderRekapSummary(containerId, entries) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            if (entries.length === 0) { container.innerHTML = `<p class="text-slate-400 italic">Belum ada data pada periode ini.</p>`; return; }
+            container.innerHTML = entries.map(([label, count]) => `
+                <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0">
+                    <span class="text-slate-700 font-medium truncate pr-2">${escapeHtml(label)}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 font-bold text-slate-800">${count}</span>
+                </div>
+            `).join('');
+        }
+
+        window.exportReportPDF = async function() {
+            if (!window.jspdf) { showToast('Pustaka PDF sedang dimuat, coba sesaat lagi.', 'error'); return; }
+            
+            // Pastikan data rekapitulasi selalu diperbarui terlebih dahulu sebelum ekspor PDF
+            generateReportData();
+
+            const { jsPDF } = window.jspdf;
+            // Format Portrait (A4) dengan kolom ringkas agar tabel PDF rapi dan tidak terlalu panjang melebar
+            const docPdf = new jsPDF('p', 'mm', 'a4');
+            const pageWidth = docPdf.internal.pageSize.getWidth();
+            const pageHeight = docPdf.internal.pageSize.getHeight();
+            const centerX = pageWidth / 2;
+
+            const periodText = document.getElementById('report-period-label').textContent;
+            const signDateText = document.getElementById('report-sign-date').textContent;
+            const subRegionKop = systemConfig.instansiName.replace(/^KPU\s+/i, '').trim().toUpperCase();
+
+            // Render Logo Resmi KPU pada Kop Surat PDF (digeser ke kanan agar sejajar rapi)
+            const logoDataUrl = await getKpuLogoForPdf();
+            if (logoDataUrl) {
+                try {
+                    docPdf.addImage(logoDataUrl, 'PNG', 20, 10, 18, 21);
+                } catch (e) {}
+            }
+
+            const phoneLine = systemConfig.instansiPhone || 'Telp. (0402) 2810430';
+            const emailLine = systemConfig.instansiEmail || 'Email: kpu.buton@gmail.com';
+            docPdf.setFont('helvetica', 'normal'); docPdf.setFontSize(17);
+            docPdf.text('KOMISI PEMILIHAN UMUM', centerX + 9, 16, { align: 'center' });
+            docPdf.setFontSize(17); docPdf.text(subRegionKop, centerX + 9, 22.5, { align: 'center' });
+            docPdf.setFontSize(14);
+            docPdf.text(systemConfig.instansiAddress, centerX + 9, 28.5, { align: 'center' });
+            docPdf.setFontSize(11);
+            docPdf.text(phoneLine, 14, 34.5, { align: 'left' });
+            docPdf.text(emailLine, pageWidth - 14, 34.5, { align: 'right' });
+
+            docPdf.setLineWidth(1.0); docPdf.line(14, 36.5, pageWidth - 14, 36.5);
+
+            docPdf.setFont('helvetica', 'bold'); docPdf.setFontSize(11);
+            docPdf.text('LAPORAN REKAPITULASI KUNJUNGAN TAMU', centerX, 44, { align: 'center' });
+            docPdf.setFont('helvetica', 'normal'); docPdf.setFontSize(9.5);
+            docPdf.text(`${periodText} | Total Kunjungan: ${filteredReportGuests.length} Tamu`, centerX, 49.5, { align: 'center' });
+
+            const tableRows = filteredReportGuests.map((g, i) => [
+                i + 1,
+                g.fullDisplay || '-',
+                g.nama || '-',
+                g.instansi || '-',
+                g.hp || '-',
+                g.keperluan || '-',
+                g.bertemu || '-',
+                ''
+            ]);
+            if (tableRows.length === 0) {
+                tableRows.push(['-', '-', 'Tidak ada data kunjungan pada periode ini', '-', '-', '-', '-', '-']);
+            }
+
+            docPdf.autoTable({
+                startY: 54,
+                margin: { left: 14, right: 14 },
+                head: [['No', 'Tanggal & Jam', 'Nama Pengunjung', 'Instansi', 'No. HP', 'Keperluan', 'Bertemu Dengan', 'Paraf']],
+                body: tableRows,
+                theme: 'grid',
+                headStyles: { fillColor: [122, 12, 20], textColor: 255, fontStyle: 'bold', fontSize: 7.5, halign: 'center', valign: 'middle' },
+                bodyStyles: { fontSize: 7.3, textColor: 30, minCellHeight: 11, valign: 'middle' },
+                columnStyles: {
+                    0: { halign: 'center', cellWidth: 8 },
+                    1: { cellWidth: 23 },
+                    2: { cellWidth: 27 },
+                    3: { cellWidth: 26 },
+                    4: { cellWidth: 21 },
+                    5: { cellWidth: 22 },
+                    6: { cellWidth: 33 },
+                    7: { cellWidth: 22, halign: 'center' }
+                },
+                didDrawCell: function(data) {
+                    if (data.section === 'body' && data.column.index === 7) {
+                        const guest = filteredReportGuests[data.row.index];
+                        if (guest && guest.signature && guest.signature.startsWith('data:image')) {
+                            try {
+                                docPdf.addImage(guest.signature, 'PNG', data.cell.x + 1.5, data.cell.y + 1, data.cell.width - 3, data.cell.height - 2);
+                            } catch (e) {}
+                        }
+                    }
+                }
+            });
+
+            let finalY = docPdf.lastAutoTable.finalY + 12;
+            if (finalY + 42 > pageHeight) {
+                docPdf.addPage();
+                finalY = 20;
+            }
+            const signX = pageWidth - 78;
+            docPdf.setFontSize(9.5); docPdf.setFont('helvetica', 'normal');
+            docPdf.text(signDateText, signX, finalY);
+            docPdf.setFont('helvetica', 'bold');
+            docPdf.text('Mengetahui,', signX, finalY + 5);
+            docPdf.text('Kasubbag Keuangan, Umum, dan Logistik', signX, finalY + 10);
+            docPdf.text(systemConfig.secretaryName, signX, finalY + 30);
+            docPdf.setFont('helvetica', 'normal');
+            docPdf.text(systemConfig.secretaryNip, signX, finalY + 35);
+
+            docPdf.save(`Laporan_Buku_Tamu_KPU_Buton_${getWitaDateParts().dateStr}.pdf`);
+            showToast('Laporan PDF resmi berhasil diunduh.', 'success');
+        };
+
+        window.exportReportExcel = function() {
+            if (typeof XLSX === 'undefined') { showToast('Pustaka Excel belum siap.', 'error'); return; }
+            generateReportData();
+
+            const periodText = document.getElementById('report-period-label').textContent;
+            const signDateText = document.getElementById('report-sign-date').textContent;
+            const subRegionKopExcel = systemConfig.instansiName.replace(/^KPU\s+/i, '').trim().toUpperCase();
+            const phoneLineExcel = systemConfig.instansiPhone || 'Telp. (0402) 2810430';
+            const emailLineExcel = systemConfig.instansiEmail || 'Email: kpu.buton@gmail.com';
+
+            // Susun lembar kerja resmi lengkap dengan Kop Surat & Logo KPU, Tabel Kunjungan, serta Tanda Tangan
+            const sheetRows = [
+                ['KOMISI PEMILIHAN UMUM'],
+                [subRegionKopExcel],
+                [systemConfig.instansiAddress],
+                [phoneLineExcel, '', '', '', '', '', '', '', '', '', emailLineExcel],
+                [],
+                ['LAPORAN REKAPITULASI KUNJUNGAN TAMU'],
+                [`${periodText} | Total Kunjungan: ${filteredReportGuests.length} Tamu`],
+                [],
+                ['No', 'No. Registrasi', 'Tanggal & Jam (WITA)', 'Nama Pengunjung', 'Nomor HP/WA', 'Asal Instansi', 'Jabatan', 'Alamat', 'Keperluan Kunjungan', 'Bertemu Dengan', 'Keterangan Tambahan']
+            ];
+
+            filteredReportGuests.forEach((g, idx) => {
+                sheetRows.push([
+                    idx + 1,
+                    g.regNumber || '-',
+                    g.fullDisplay || '-',
+                    g.nama || '-',
+                    g.hp || '-',
+                    g.instansi || '-',
+                    g.jabatan || '-',
+                    g.alamat || '-',
+                    g.keperluan || '-',
+                    g.bertemu || '-',
+                    g.keterangan || '-'
+                ]);
+            });
+
+            sheetRows.push([]);
+            sheetRows.push(['', '', '', '', '', '', '', '', signDateText]);
+            sheetRows.push(['', '', '', '', '', '', '', '', 'Mengetahui,']);
+            sheetRows.push(['', '', '', '', '', '', '', '', 'Kasubbag Keuangan, Umum, dan Logistik']);
+            sheetRows.push([]);
+            sheetRows.push([]);
+            sheetRows.push(['', '', '', '', '', '', '', '', systemConfig.secretaryName]);
+            sheetRows.push(['', '', '', '', '', '', '', '', systemConfig.secretaryNip]);
+
+            const worksheet = XLSX.utils.aoa_to_sheet(sheetRows);
+            worksheet['!cols'] = [
+                { wch: 5 }, { wch: 22 }, { wch: 22 }, { wch: 24 }, { wch: 16 },
+                { wch: 24 }, { wch: 18 }, { wch: 25 }, { wch: 22 }, { wch: 28 }, { wch: 28 }
+            ];
+            worksheet['!merges'] = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 10 } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 10 } },
+                { s: { r: 2, c: 0 }, e: { r: 2, c: 10 } },
+                { s: { r: 5, c: 0 }, e: { r: 5, c: 10 } },
+                { s: { r: 6, c: 0 }, e: { r: 6, c: 10 } }
+            ];
+
+            // Sisipkan referensi gambar logo resmi KPU pada properti lembar kerja Excel
+            worksheet['!images'] = [{
+                name: 'logo_kpu.png',
+                data: KPU_LOGO_URL,
+                opts: { base64: false },
+                position: {
+                    type: 'twoCellAnchor',
+                    attrs: { editAs: 'oneCell' },
+                    from: { col: 0, row: 0 },
+                    to: { col: 1, row: 3 }
+                }
+            }];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Rekap Kunjungan');
+            XLSX.writeFile(workbook, `Rekap_Buku_Tamu_KPU_Buton_${getWitaDateParts().dateStr}.xlsx`);
+            showToast('Data kunjungan berhasil diekspor ke Excel (.xlsx) lengkap dengan kop resmi.', 'success');
+        };
+
+        function renderMasterLists() {
+            const staffUl = document.getElementById('settings-staff-list');
+            const purposeUl = document.getElementById('settings-purpose-list');
+            if (staffUl) {
+                staffUl.innerHTML = systemConfig.staffList.map((item, idx) => `
+                    <li class="flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-50">
+                        <span class="text-slate-700 font-medium">${escapeHtml(item)}</span>
+                        <button onclick="removeMasterItem('staffList', ${idx})" class="text-red-500 hover:text-red-700 p-1 rounded" title="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </li>
+                `).join('');
+            }
+            if (purposeUl) {
+                purposeUl.innerHTML = systemConfig.purposes.map((item, idx) => `
+                    <li class="flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-50">
+                        <span class="text-slate-700 font-medium">${escapeHtml(item)}</span>
+                        <button onclick="removeMasterItem('purposes', ${idx})" class="text-red-500 hover:text-red-700 p-1 rounded" title="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </li>
+                `).join('');
+            }
+            lucide.createIcons();
+        }
+
+        window.addMasterItem = async function(listKey, inputId) {
+            const input = document.getElementById(inputId);
+            const val = input.value.trim();
+            if (!val) { showToast('Masukkan nama item terlebih dahulu.', 'error'); return; }
+            if (systemConfig[listKey].includes(val)) { showToast('Item tersebut sudah ada di dalam daftar.', 'error'); return; }
+            systemConfig[listKey].push(val);
+            input.value = '';
+            await saveConfigToStorage();
+            showToast('Daftar berhasil ditambahkan.', 'success');
+        };
+
+        window.removeMasterItem = async function(listKey, index) {
+            if (systemConfig[listKey].length <= 1) { showToast('Minimal harus tersisa 1 pilihan dalam daftar.', 'error'); return; }
+            systemConfig[listKey].splice(index, 1);
+            await saveConfigToStorage();
+            showToast('Item berhasil dihapus dari daftar.', 'info');
+        };
+
+        window.saveInstitutionSettings = async function(e) {
+            e.preventDefault();
+            systemConfig.instansiName = document.getElementById('set-instansi-name').value.trim();
+            systemConfig.instansiAddress = document.getElementById('set-instansi-address').value.trim();
+            systemConfig.welcomeMessage = document.getElementById('set-welcome-msg').value.trim();
+            systemConfig.secretaryName = document.getElementById('set-sec-name').value.trim();
+            systemConfig.secretaryNip = document.getElementById('set-sec-nip').value.trim();
+            await saveConfigToStorage();
+            showToast('Identitas instansi dan pengaturan laporan berhasil disimpan.', 'success');
+        };
+
+        window.saveAdminCredentials = async function(e) {
+            e.preventDefault();
+            const newUser = document.getElementById('set-admin-user').value.trim();
+            const newPass = document.getElementById('set-admin-pass').value;
+            if (!newUser || newPass.length < 6) { showToast('Username tidak boleh kosong dan password minimal 6 karakter.', 'error'); return; }
+            systemConfig.adminUsername = newUser;
+            systemConfig.adminPasswordHash = await hashPassword(newPass);
+            await saveConfigToStorage();
+            document.getElementById('set-admin-pass').value = '';
+            showToast('Username dan password administrator berhasil diperbarui.', 'success');
+        };
+
+        window.backupDatabaseJSON = function() {
+            const backupPayload = { exportedAt: getWitaDateParts().fullDisplay, institution: systemConfig.instansiName, totalRecords: allGuests.length, guests: allGuests };
+            const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `Backup_BukuTamu_KPU_Buton_${getWitaDateParts().dateStr}.json`;
+            a.click(); URL.revokeObjectURL(url);
+            showToast('File pencadangan database (.json) berhasil diunduh.', 'success');
+        };
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = { success: 'bg-emerald-600 text-white', error: 'bg-red-600 text-white', info: 'bg-slate-800 text-white' };
+            const toast = document.createElement('div');
+            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2.5 pointer-events-auto transform transition-all duration-300 translate-y-0 opacity-100`;
+            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.classList.add('opacity-0', '-translate-y-2'); setTimeout(() => toast.remove(), 300); }, 3500);
+        };
+
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+            const cleanup = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); okBtn.onclick = null; cancelBtn.onclick = null; };
+            okBtn.onclick = () => { cleanup(); if (typeof onConfirm === 'function') onConfirm(); };
+            cancelBtn.onclick = cleanup;
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
